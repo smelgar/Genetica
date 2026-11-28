@@ -1,6 +1,0 @@
-{
-  "name": "Genética XY - Herencia Ligada al Sexo",
-  "description": "Laboratorio interactivo y plataforma de práctica para estudiantes sobre herencia de caracteres ligados al sexo (cromosomas X e Y), cuadros de Punnett y árboles genealógicos.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

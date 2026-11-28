@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de herencia ligada al sexo</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1d2433;--mut:#5d667a;--line:#d9deea;--acc:#3446a8;--af:#c2410c;--no:#0f766e;--car:#a16207}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1200px;margin:auto;padding:16px}
+h1{margin:0 0 4px;font-size:1.7rem}h2{margin:0 0 10px;font-size:1.15rem}
+p{margin:6px 0}.mut{color:var(--mut);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}}
+label{display:block;font-weight:600;margin:8px 0 3px}
+select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+select,input[type=range]{width:100%}
+button{cursor:pointer;margin:8px 6px 0 0}button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+table{border-collapse:collapse;width:100%;text-align:center}
+th,td{border:1px solid var(--line);padding:8px}
+th{background:#eef0f9}
+td.af{background:#ffedd5}td.no{background:#ccfbf1}td.car{background:#fef3c7}
+.g{font-size:1.3rem;font-weight:700}sup{font-size:.65em}
+svg{width:100%;height:auto;display:block}svg text{font-size:13px;fill:var(--ink)}
+.leg span{display:inline-block;margin-right:16px;font-size:.9rem}
+.sw{display:inline-block;width:12px;height:12px;margin-right:5px;border-radius:3px}
+</style>
+</head>
+<body>
+<main>
+<h1>Simulador de herencia ligada al sexo</h1>
+<p class="mut">Elija un carácter y los progenitores. Todos los resultados se actualizan solos.</p>
+
+<section class="card">
+  <label for="trait">Carácter y tipo de herencia</label>
+  <select id="trait"></select>
+  <p id="desc"></p>
+  <div class="grid">
+    <div><label for="mom">♀ Madre</label><select id="mom"></select></div>
+    <div><label for="dad">♂ Padre</label><select id="dad"></select></div>
+  </div>
+  <button id="recip">⇄ Cruce recíproco</button>
+  <p id="recipMsg" class="mut"></p>
+</section>
+
+<div class="grid">
+  <section class="card"><h2>Cuadro de Punnett</h2><div id="punnett"></div></section>
+  <section class="card"><h2>Proporciones esperadas</h2><div id="expected"></div></section>
+</div>
+
+<section class="card">
+  <h2>Descendencia simulada</h2>
+  <label for="n">Número de descendientes: <span id="nOut"></span></label>
+  <input type="range" id="n" min="4" max="1000" step="4" value="40">
+  <button class="pri" id="again">Nueva muestra</button>
+  <div class="leg"><span><i class="sw" style="background:#a5adc4"></i>Esperado</span><span><i class="sw" style="background:#3446a8"></i>Observado</span></div>
+  <svg id="chart" viewBox="0 0 900 330" role="img" aria-label="Frecuencias esperadas y observadas"></svg>
+  <div id="chi"></div>
+</section>
+
+<section class="card">
+  <h2>En la población: ¿por qué difieren los sexos?</h2>
+  <label for="q">Frecuencia del alelo que produce el rasgo (q): <span id="qOut"></span></label>
+  <input type="range" id="q" min="0" max="1" step="0.01" value="0.08">
+  <svg id="pop" viewBox="0 0 900 360" role="img" aria-label="Frecuencia del fenotipo por sexo según q"></svg>
+  <div id="popTxt"></div>
+  <p class="mut">Supone equilibrio de Hardy-Weinberg, igual frecuencia alélica en ambos sexos, apareamiento aleatorio y penetrancia completa.</p>
+</section>
+
+<section class="card">
+  <h2>Preguntas para discutir</h2>
+  <ol>
+    <li>En un carácter recesivo ligado al X, ¿puede un padre afectado transmitir el alelo a sus hijos varones? ¿Por qué?</li>
+    <li>Compare un cruce con su recíproco. ¿Qué indica que los resultados cambien?</li>
+    <li>En un carácter dominante ligado al X, ¿qué descendientes de un padre afectado heredan el rasgo?</li>
+    <li>¿En qué cambia el patrón en un sistema ZW respecto de uno XY?</li>
+    <li>Con pocos descendientes, ¿por qué las proporciones observadas se alejan de las esperadas?</li>
+  </ol>
+</section>
+</main>
+
+<script>
+// hom = sexo homogamético; het = sexo heterogamético
+const TRAITS=[
+ {name:"Daltonismo rojo-verde (humano) · recesivo ligado al X",sys:"XY",mode:"rec",A:"D",a:"d",yes:"daltónico",no:"visión típica",desc:"El alelo d es recesivo. Los varones son hemicigotos: un solo alelo basta para expresarlo."},
+ {name:"Hemofilia A (humano) · recesivo ligado al X",sys:"XY",mode:"rec",A:"H",a:"h",yes:"con hemofilia",no:"sin hemofilia",desc:"El alelo h (gen F8) es recesivo. Las mujeres heterocigotas son portadoras."},
+ {name:"Ojos blancos (Drosophila) · recesivo ligado al X",sys:"XY",mode:"rec",A:"w+",a:"w",yes:"ojos blancos",no:"ojos rojos",desc:"El caso clásico de Morgan (1910). El alelo silvestre w+ (ojos rojos) es dominante."},
+ {name:"Raquitismo hipofosfatémico (humano) · dominante ligado al X",sys:"XY",mode:"dom",A:"R",a:"r",yes:"con raquitismo",no:"sin raquitismo",desc:"El alelo R es dominante: basta una copia en cualquier sexo."},
+ {name:"Plumaje barrado (gallinas) · dominante ligado al Z",sys:"ZW",mode:"dom",A:"B",a:"b",yes:"barrado",no:"no barrado",desc:"Sistema ZW: el macho es ZZ y la hembra ZW (heterogamética)."},
+ {name:"Rasgo holándrico (hipotético) · ligado al Y",sys:"XY",mode:"y",A:"+",a:"t",yes:"con el rasgo",no:"sin el rasgo",desc:"El gen está en la región no recombinante del Y: pasa de padre a todos sus hijos varones."}
+];
+const $=id=>document.getElementById(id);
+let T=TRAITS[0];
+
+const chr=(c,al)=>al==null?c:`${c}<sup>${al}</sup>`;
+const hetSex=()=>T.sys==="XY"?"m":"f";
+const sexName=s=>T.name.includes("humano")?(s==="f"?"Mujer":"Varón"):(s==="f"?"Hembra":"Macho");
+const mainChr=()=>T.sys==="XY"?"X":"Z";
+const otherChr=()=>T.sys==="XY"?"Y":"W";
+
+// Cada gameto: {c: cromosoma, al: alelo o null}
+function genotypes(sex){
+  const X=mainChr(),Y=otherChr(),het=sex===hetSex();
+  if(T.mode==="y"){
+    return het?[[{c:X,al:null},{c:Y,al:T.a}],[{c:X,al:null},{c:Y,al:T.A}]]:[[{c:X,al:null},{c:X,al:null}]];
+  }
+  if(het) return [[{c:X,al:T.A},{c:Y,al:null}],[{c:X,al:T.a},{c:Y,al:null}]];
+  return [[{c:X,al:T.A},{c:X,al:T.A}],[{c:X,al:T.A},{c:X,al:T.a}],[{c:X,al:T.a},{c:X,al:T.a}]];
+}
+const gtHTML=g=>g.map(x=>chr(x.c,x.al)).join(" ");
+const SUP={D:"ᴰ",d:"ᵈ",H:"ᴴ",h:"ʰ",w:"ʷ","+":"⁺",R:"ᴿ",r:"ʳ",B:"ᴮ",b:"ᵇ",t:"ᵗ"};
+const gtText=g=>g.map(x=>x.al==null?x.c:x.c+[...x.al].map(k=>SUP[k]||k).join("")).join(" ");
+
+function pheno(g){
+  if(T.mode==="y") return g.some(x=>x.c==="Y"&&x.al===T.a)?"af":"no";
+  const als=g.filter(x=>x.al!=null).map(x=>x.al);
+  if(T.mode==="dom") return als.includes(T.A)?"af":"no";
+  if(als.every(v=>v===T.a)) return "af";
+  return als.includes(T.a)?"car":"no";
+}
+const phLabel=p=>p==="af"?T.yes:p==="car"?T.no+" (portador/a)":T.no;
+const sexOf=g=>{const hasOther=g.some(x=>x.c===otherChr());return hasOther?hetSex():(hetSex()==="m"?"f":"m")};
+
+function offspring(){
+  const m=genotypes("f")[$("mom").value],d=genotypes("m")[$("dad").value],out=[];
+  for(const e of m) for(const s of d){
+    // orden: X/Z primero; Y/W al final
+    const g=[e,s].sort((a,b)=>(a.c===otherChr())-(b.c===otherChr()));
+    out.push({g,sex:sexOf(g),ph:pheno(g)});
+  }
+  return {m,d,out};
+}
+function categories(out){
+  const cats=[];
+  for(const sex of ["f","m"]) for(const ph of ["no","car","af"]){
+    const k=out.filter(o=>o.sex===sex&&o.ph===ph).length;
+    if(k) cats.push({sex,ph,p:k/out.length});
+  }
+  return cats;
+}
+
+function fillParents(){
+  for(const [id,sex,def] of [["mom","f",1],["dad","m",0]]){
+    const gs=genotypes(sex);
+    $(id).innerHTML=gs.map((g,i)=>`<option value="${i}">${gtText(g)} — ${phLabel(pheno(g))}</option>`).join("");
+    let v=def;
+    if(T.mode==="y") v=0;
+    $(id).value=Math.min(v,gs.length-1);
+  }
+}
+
+function drawCross(){
+  const {m,d,out}=offspring();
+  let h=`<table><tr><th>♀ óvulos ↓ / ♂ espermatozoides →</th>${d.map(s=>`<th class="g">${chr(s.c,s.al)}</th>`).join("")}</tr>`;
+  m.forEach((e,i)=>{
+    h+=`<tr><th class="g">${chr(e.c,e.al)}</th>`;
+    d.forEach((s,j)=>{const o=out[i*2+j];h+=`<td class="${o.ph}"><div class="g">${gtHTML(o.g)}</div>${sexName(o.sex)}: ${phLabel(o.ph)}</td>`});
+    h+="</tr>";
+  });
+  $("punnett").innerHTML=h+"</table>";
+
+  let t="<table><tr><th>Sexo y fenotipo</th><th>Del total</th><th>Dentro del sexo</th></tr>";
+  for(const c of categories(out)){
+    const inSex=c.p/(out.filter(o=>o.sex===c.sex).length/4);
+    t+=`<tr><td class="${c.ph}">${sexName(c.sex)}: ${phLabel(c.ph)}</td><td>${pct(c.p)}</td><td>${pct(inSex)}</td></tr>`;
+  }
+  $("expected").innerHTML=t+"</table>";
+
+  // Cruce recíproco: se intercambian los fenotipos de los progenitores
+  const r=reciprocal();
+  $("recip").disabled=!r;
+  $("recipMsg").textContent=r?"Intercambia el fenotipo de la madre y del padre (en heterocigotos no hay recíproco exacto).":"No hay cruce recíproco disponible para esta combinación.";
+}
+const pct=x=>(100*x).toFixed(1).replace(".0","")+" %";
+
+// Recíproco: solo con progenitores homocigotos / hemicigotos en caracteres ligados a X o Z
+function reciprocal(){
+  if(T.mode==="y") return null;
+  const hom=hetSex()==="m"?"f":"m", het=hetSex();
+  const idHom=hom==="f"?"mom":"dad", idHet=het==="f"?"mom":"dad";
+  const a=+$(idHom).value, b=+$(idHet).value;
+  if(a===1) return null;
+  return {[idHom]:b===0?0:2,[idHet]:a===0?0:1};
+}
+
+// ---- Muestreo ----
+let sample=[];
+function newSample(){
+  // sample guarda números aleatorios; al cambiar n se conserva la muestra previa
+  sample=Array.from({length:1000},Math.random);
+  drawSample();
+}
+function gammaP(a,x){ // gamma incompleta regularizada P(a,x)
+  if(x<=0) return 0;
+  const lg=a===0.5?Math.log(Math.sqrt(Math.PI)):a===1?0:a===1.5?Math.log(Math.sqrt(Math.PI)/2):a===2?0:a===2.5?Math.log(3*Math.sqrt(Math.PI)/4):Math.log(2);
+  let term=1/a,sum=term;
+  for(let k=1;k<1000;k++){term*=x/(a+k);sum+=term;if(term<sum*1e-12)break}
+  return Math.min(1,sum*Math.exp(-x+a*Math.log(x)-lg));
+}
+function drawSample(){
+  const n=+$("n").value;$("nOut").textContent=n;
+  const cats=categories(offspring().out);
+  const obs=cats.map(()=>0);
+  for(let i=0;i<n;i++){
+    let acc=0,k=0;
+    for(;k<cats.length-1;k++){acc+=cats[k].p;if(sample[i]<acc)break}
+    obs[k]++;
+  }
+  const x0=60,y0=260,H=230,W=820,bw=W/cats.length;
+  let s="";
+  for(let v=0;v<=100;v+=25){const y=y0-H*v/100;s+=`<line x1="${x0}" x2="${x0+W}" y1="${y}" y2="${y}" stroke="#d9deea"/><text x="${x0-8}" y="${y+4}" text-anchor="end">${v} %</text>`}
+  cats.forEach((c,i)=>{
+    const cx=x0+bw*i+bw/2,o=obs[i]/n,w=Math.min(55,bw*.35);
+    s+=`<rect x="${cx-w}" y="${y0-H*c.p}" width="${w}" height="${H*c.p}" fill="#a5adc4"/><rect x="${cx}" y="${y0-H*o}" width="${w}" height="${H*o}" fill="#3446a8"/>`;
+    s+=`<text x="${cx+w/2}" y="${y0-H*o-6}" text-anchor="middle">${obs[i]}</text>`;
+    s+=`<text x="${cx}" y="${y0+22}" text-anchor="middle" style="font-weight:700">${sexName(c.sex)}</text><text x="${cx}" y="${y0+40}" text-anchor="middle">${c.ph==="car"?"portador/a":c.ph==="af"?T.yes:T.no}</text>`;
+  });
+  $("chart").innerHTML=s;
+
+  const df=cats.length-1;
+  if(df<1){$("chi").innerHTML="<p>Solo hay una clase posible: no se aplica χ².</p>";return}
+  const chi=cats.reduce((t,c,i)=>t+(obs[i]-n*c.p)**2/(n*c.p),0);
+  const p=1-gammaP(df/2,chi/2);
+  const low=cats.some(c=>n*c.p<5);
+  $("chi").innerHTML=`<p><b>χ² = ${chi.toFixed(2)}</b> · gl = ${df} · p = ${p<0.001?"&lt; 0.001":p.toFixed(3)} → ${p<0.05?"se rechaza":"no se rechaza"} la proporción esperada (α = 0.05).${low?" <b>Ojo:</b> hay frecuencias esperadas menores que 5; la aproximación χ² no es confiable.":""}</p>`;
+}
+
+// ---- Población ----
+function drawPop(){
+  const q=+$("q").value;$("qOut").textContent=q.toFixed(2);
+  const homS=hetSex()==="m"?"f":"m",hetS=hetSex();
+  let fHet=v=>v, fHom, nHom, nHet=sexName(hetS);
+  if(T.mode==="rec") fHom=v=>v*v; else if(T.mode==="dom") fHom=v=>1-(1-v)**2; else fHom=()=>0;
+  nHom=sexName(homS);
+  const x0=65,y0=300,W=800,H=270,X=v=>x0+W*v,Y=v=>y0-H*v;
+  const path=f=>Array.from({length:101},(_,i)=>`${i?"L":"M"}${X(i/100)} ${Y(f(i/100))}`).join("");
+  let s="";
+  for(let i=0;i<=4;i++){const v=i/4;s+=`<line x1="${x0}" x2="${x0+W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#d9deea"/><text x="${x0-8}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(2)}</text><text x="${X(v)}" y="${y0+20}" text-anchor="middle">${v.toFixed(2)}</text>`}
+  s+=`<path d="${path(fHet)}" fill="none" stroke="#c2410c" stroke-width="3"/><path d="${path(fHom)}" fill="none" stroke="#0f766e" stroke-width="3" stroke-dasharray="9 5"/>`;
+  s+=`<line x1="${X(q)}" x2="${X(q)}" y1="${Y(0)}" y2="${Y(1)}" stroke="#1d2433" stroke-dasharray="3 4"/><circle cx="${X(q)}" cy="${Y(fHet(q))}" r="6" fill="#c2410c"/><circle cx="${X(q)}" cy="${Y(fHom(q))}" r="6" fill="#0f766e"/>`;
+  s+=`<text x="${x0+W/2}" y="${y0+45}" text-anchor="middle">Frecuencia alélica q</text><text transform="translate(16 ${y0-H/2}) rotate(-90)" text-anchor="middle">Frecuencia del fenotipo</text>`;
+  $("pop").innerHTML=s;
+  let h=`<p><b style="color:var(--af)">━ ${nHet}: ${pct(fHet(q))}</b> &nbsp; <b style="color:var(--no)">┅ ${nHom}: ${pct(fHom(q))}</b></p>`;
+  if(T.mode==="rec") h+=`<p>${nHet} = q · ${nHom} = q² · portadoras heterocigotas = 2pq = ${pct(2*q*(1-q))}${q>0?` · razón entre sexos = 1/q = ${(1/q).toFixed(1)}`:""}</p>`;
+  else if(T.mode==="dom") h+=`<p>${nHet} = q · ${nHom} = 1 − (1 − q)² = q² + 2pq</p>`;
+  else h+=`<p>${nHet} = q (frecuencia entre cromosomas Y) · ${nHom} = 0</p>`;
+  $("popTxt").innerHTML=h;
+}
+
+function update(){drawCross();drawSample()}
+function setTrait(){T=TRAITS[$("trait").value];$("desc").textContent=T.desc;fillParents();update();drawPop()}
+$("trait").innerHTML=TRAITS.map((t,i)=>`<option value="${i}">${t.name}</option>`).join("");
+$("trait").onchange=setTrait;
+$("mom").onchange=$("dad").onchange=update;
+$("n").oninput=drawSample;
+$("q").oninput=drawPop;
+$("again").onclick=newSample;
+$("recip").onclick=()=>{const r=reciprocal();if(r){for(const k in r)$(k).value=r[k];update()}};
+sample=Array.from({length:1000},Math.random);
+setTrait();
+</script>
+</body>
+</html>
