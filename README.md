@@ -34,7 +34,7 @@
 
 -[Retrocruces e introgresión de gen de resistencia](https://smelgar.github.io/Genetica/Simulación_de_retrocruces_introgresión_gen_de_resistencia.html)
 
--[Herencia ligada al sexo](https://smelgar.github.io/Genetica/gen%C3%A9tica-xy---herencia-ligada-al-sexo/index.html)
+-[Herencia ligada al sexo](https://smelgar.github.io/Genetica/simulador_herencia_ligada_sexo.html)
 
 
 
